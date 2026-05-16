@@ -919,7 +919,6 @@ function renderPageSpread(bookData, opts = {}) {
 
   const fd = opts.flipDir;
   if (fd === 1 || fd === -1) {
-    addFlipSpreadBacking();
     if (fd === 1) {
       const idx = currentPage + 3;
       addFlipUnderStack(bookData, PAGE_W / 2 + PAGE_GAP, idx >= 0 && idx < chunks.length ? idx : null);
@@ -932,28 +931,18 @@ function renderPageSpread(bookData, opts = {}) {
   updatePageHUD();
 }
 
-/** Full open-book paper sheet behind both sides so gaps never show the room during a flip. */
-function addFlipSpreadBacking() {
-  const w = PAGE_W * 2 + PAGE_GAP * 4;
-  const h = PAGE_H - 0.02;
-  const mat = new THREE.MeshLambertMaterial({ color: 0xd4c4b0 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  mesh.position.set(0, 0, 0.0092);
-  pageGroup.add(mesh);
-}
-
 /**
  * Next (or previous) printed page plus a few cream "stack" tiers behind the turning leaf.
  * @param {number|null} texIdx  null → plain paper only on the top tier
  */
 function addFlipUnderStack(bookData, xPos, texIdx) {
-  const pwTop = PAGE_W + 0.02;
+  const pwTop = PAGE_W - 0.01;
   const ph = PAGE_H - 0.01;
   const topMat = texIdx != null
     ? new THREE.MeshLambertMaterial({ map: getPageTexture(bookData, texIdx), side: THREE.FrontSide })
     : new THREE.MeshLambertMaterial({ color: 0xf0e6d4 });
   const top = new THREE.Mesh(new THREE.PlaneGeometry(pwTop, ph), topMat);
-  top.position.set(xPos, 0, 0.012);
+  top.position.set(xPos, 0, 0.011);
   pageGroup.add(top);
 
   const cream = (hex, z, scale) => {
