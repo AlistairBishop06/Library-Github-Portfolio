@@ -921,12 +921,10 @@ function renderPageSpread(bookData, opts = {}) {
   if (fd === 1 || fd === -1) {
     addFlipSpreadBacking();
     if (fd === 1) {
-      // FIX: show currentPage + 2 (the new right page after flip completes)
-      const idx = currentPage + 2;
+      const idx = currentPage + 3;
       addFlipUnderStack(bookData, PAGE_W / 2 + PAGE_GAP, idx >= 0 && idx < chunks.length ? idx : null);
     } else {
-      // FIX: show currentPage - 1 (the new left page after flip completes)
-      const idx = currentPage - 1;
+      const idx = currentPage - 2;
       addFlipUnderStack(bookData, -PAGE_W / 2 - PAGE_GAP, idx >= 0 && idx < chunks.length ? idx : null);
     }
   }
@@ -940,7 +938,7 @@ function addFlipSpreadBacking() {
   const h = PAGE_H - 0.02;
   const mat = new THREE.MeshLambertMaterial({ color: 0xd4c4b0 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  mesh.position.set(0, 0, 0);
+  mesh.position.set(0, 0, 0.0092);
   pageGroup.add(mesh);
 }
 
@@ -955,7 +953,7 @@ function addFlipUnderStack(bookData, xPos, texIdx) {
     ? new THREE.MeshLambertMaterial({ map: getPageTexture(bookData, texIdx), side: THREE.FrontSide })
     : new THREE.MeshLambertMaterial({ color: 0xf0e6d4 });
   const top = new THREE.Mesh(new THREE.PlaneGeometry(pwTop, ph), topMat);
-  top.position.set(xPos, 0, 0.0063);
+  top.position.set(xPos, 0, 0.012);
   pageGroup.add(top);
 
   const cream = (hex, z, scale) => {
@@ -968,9 +966,9 @@ function addFlipUnderStack(bookData, xPos, texIdx) {
     p.position.set(xPos, 0, z);
     pageGroup.add(p);
   };
-  cream(0xe4d6c4, 0.0047, 0.99);
-  cream(0xd8c8b4, 0.0033, 0.97);
-  cream(0xccbcaa, 0.0020, 0.94);
+  cream(0xe4d6c4, 0.0108, 0.99);
+  cream(0xd8c8b4, 0.0102, 0.97);
+  cream(0xccbcaa, 0.0096, 0.94);
 }
 
 function buildFlipLeafGroup(bookData, dir) {
