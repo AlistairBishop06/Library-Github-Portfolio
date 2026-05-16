@@ -233,6 +233,7 @@ function initEditor() {
         <button class="ed-add-btn" data-ed-prop="chair"><div class="swatch" style="background:#3d1a0a"></div>Chair</button>
         <button class="ed-add-btn" data-ed-prop="plant"><div class="swatch" style="background:#2d5a28"></div>Plant</button>
         <button class="ed-add-btn" data-ed-prop="rug"><div class="swatch" style="background:#7a3020"></div>Rug</button>
+        <button class="ed-add-btn" data-ed-prop="sign"><div class="swatch" style="background:#2a1808"></div>Sign</button>
         <button class="ed-add-btn" data-ed-prop="globe"><div class="swatch" style="background:#1a4080"></div>Globe</button>
         <button class="ed-add-btn" data-ed-prop="light"><div class="swatch" style="background:#d8c8a0"></div>Floor lamp</button>
         <button class="ed-add-btn" data-ed-prop="candle"><div class="swatch" style="background:#e8d08a"></div>Candle</button>
@@ -435,6 +436,14 @@ function editorSelect(picked) {
   editorRenderProps();
 }
 
+function editorEscapeAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function editorRenderProps() {
   const el = document.getElementById('ed-props');
   if (!editorSelectedObject) {
@@ -450,6 +459,9 @@ function editorRenderProps() {
   const rugHex = editorSelectedType === 'prop' && editorSelectedPropKind === 'rug'
     ? editorGetRugColorHex(editorSelectedObject)
     : '#7a3020';
+  const signText = editorSelectedType === 'prop' && editorSelectedPropKind === 'sign'
+    ? editorGetSignText(editorSelectedObject)
+    : '';
 
   el.innerHTML = `
     <div class="ed-selected-name">${title}</div>
@@ -490,6 +502,12 @@ function editorRenderProps() {
       <button type="button" class="ed-rug-preset" data-hex="#c4a574" style="background:#c4a574" title="Sand"></button>
       <button type="button" class="ed-rug-preset" data-hex="#3a3a38" style="background:#3a3a38" title="Charcoal"></button>
       <button type="button" class="ed-rug-preset" data-hex="#4a1818" style="background:#4a1818" title="Burgundy"></button>
+    </div>
+    ` : ''}
+    ${editorSelectedType === 'prop' && editorSelectedPropKind === 'sign' ? `
+    <div class="ed-label" style="margin-top:10px;margin-bottom:6px;">Sign text</div>
+    <div class="ed-prop-row">
+      <input class="ed-prop-input" id="ed-sign-text" type="text" maxlength="64" value="${editorEscapeAttr(signText)}" style="width:100%;text-align:left" />
     </div>
     ` : ''}
     ${editorSelectedType === 'shelf' || editorSelectedType === 'cassetteShelf' ? `<button class="ed-delete-btn" id="ed-delete-btn">Remove</button>` : ''}
@@ -542,6 +560,17 @@ function editorRenderProps() {
           colorIn.value = editorGetRugColorHex(editorSelectedObject);
           hexIn.value = editorGetRugColorHex(editorSelectedObject);
         });
+      });
+    }
+  }
+
+  if (editorSelectedType === 'prop' && editorSelectedPropKind === 'sign') {
+    const textIn = document.getElementById('ed-sign-text');
+    if (textIn) {
+      textIn.addEventListener('input', () => editorApplySignText(editorSelectedObject, textIn.value));
+      textIn.addEventListener('change', () => {
+        editorApplySignText(editorSelectedObject, textIn.value);
+        textIn.value = editorGetSignText(editorSelectedObject);
       });
     }
   }
@@ -657,6 +686,9 @@ function editorGatherPropsConfig() {
     if (g.userData.propKind === 'rug' && g.userData.rugColor) {
       entry.color = g.userData.rugColor;
     }
+    if (g.userData.propKind === 'sign') {
+      entry.text = editorGetSignText(g);
+    }
     return entry;
   });
 }
@@ -688,6 +720,24 @@ function editorApplyRugColor(group, hexStr) {
   });
 }
 
+function editorGetSignText(group) {
+  if (typeof normalizeSignText === 'function') return normalizeSignText(group.userData.signText);
+  return String(group.userData.signText || 'New Sign').slice(0, 64);
+}
+
+function editorApplySignText(group, text) {
+  if (!group || group.userData.propKind !== 'sign') return;
+  const normalized = typeof normalizeSignText === 'function'
+    ? normalizeSignText(text)
+    : String(text || 'New Sign').slice(0, 64);
+  group.userData.signText = normalized;
+  const sign = group.userData.sign;
+  if (sign?.ctx && sign?.texture && typeof drawSignCanvas === 'function') {
+    drawSignCanvas(sign.ctx, normalized);
+    sign.texture.needsUpdate = true;
+  }
+}
+
 function editorAddProp(kind) {
   if (!PROP_DEFAULTS[kind]) return;
   const list = editorGatherPropsConfig();
@@ -700,6 +750,7 @@ function editorAddProp(kind) {
     rotY: 0,
   };
   if (kind === 'rug' && d.color !== undefined) entry.color = d.color;
+  if (kind === 'sign' && d.text !== undefined) entry.text = d.text;
   list.push(entry);
   buildProps(list);
   editorSelect(null);
@@ -815,6 +866,7 @@ function editorBuildJSON() {
       rotY: parseFloat(entry.rotY.toFixed(4)),
     };
     if (entry.color) row.color = entry.color;
+    if (entry.text) row.text = entry.text;
     return row;
   });
 

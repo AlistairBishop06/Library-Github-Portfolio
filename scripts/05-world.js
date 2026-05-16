@@ -120,6 +120,7 @@ const PROP_DEFAULTS = {
   pedestal:  { x: 0,    z: -5,  y: 0,    rotY: 0 },
   bust:      { x: 1.5,  z: -3,  y: 0,    rotY: 0 },
   cart:      { x: -4.5, z: -1,  y: 0,    rotY: 0 },
+  sign:      { x: 0,    z: 2,   y: 0,    rotY: 0, text: 'New Sign' },
   computer:  { x: 2.2,  z: 6.0, y: 0,    rotY: 0 },
 };
 
@@ -149,7 +150,49 @@ function normalizePropConfig(kind, raw) {
   if (kind === 'rug') {
     out.color = raw.color !== undefined ? raw.color : (d.color !== undefined ? d.color : '#7a3020');
   }
+  if (kind === 'sign') {
+    out.text = raw.text !== undefined ? raw.text : (d.text !== undefined ? d.text : 'New Sign');
+  }
   return out;
+}
+
+function normalizeSignText(text) {
+  const t = String(text ?? 'New Sign').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, 64) : 'New Sign';
+}
+
+function drawSignCanvas(ctx, text) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const label = normalizeSignText(text);
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#2a1808';
+  ctx.fillRect(0, 0, W, H);
+
+  const grad = ctx.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(232,213,163,0.55)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+
+  ctx.fillStyle = '#e8d5a3';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const maxTextW = W - 116;
+  let fontSize = 48;
+  do {
+    ctx.font = `700 ${fontSize}px Georgia, serif`;
+    fontSize -= 2;
+  } while (ctx.measureText(label.toUpperCase()).width > maxTextW && fontSize > 18);
+
+  ctx.fillText(label.toUpperCase(), W / 2, H / 2 + 2);
 }
 
 function clearProps() {
@@ -839,6 +882,64 @@ function buildPropInstance(kind, c, id) {
       grp.position.set(c.x, c.y, c.z);
       grp.rotation.y = c.rotY;
       tagPropGroup(grp, 'cart', id);
+      scene.add(grp);
+      propInstances.push({ id, group: grp });
+      break;
+    }
+    case 'sign': {
+      const wood = new THREE.MeshLambertMaterial({ color: 0x4a2a0d });
+      const darkWood = new THREE.MeshLambertMaterial({ color: 0x241306 });
+
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 180;
+      const signCtx = signCanvas.getContext('2d');
+      drawSignCanvas(signCtx, c.text);
+
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.minFilter = THREE.LinearFilter;
+      signTex.magFilter = THREE.LinearFilter;
+      if (renderer?.capabilities) signTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+      const grp = new THREE.Group();
+      const postLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 0.06), wood);
+      postLeft.position.set(-0.42, 0.53, 0);
+      postLeft.castShadow = true;
+      grp.add(postLeft);
+
+      const postRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 0.06), wood);
+      postRight.position.set(0.42, 0.53, 0);
+      postRight.castShadow = true;
+      grp.add(postRight);
+
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.46, 0.07), darkWood);
+      board.position.set(0, 1.04, 0);
+      board.castShadow = true;
+      grp.add(board);
+
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.03, 0.36),
+        new THREE.MeshLambertMaterial({ map: signTex, color: 0xffffff })
+      );
+      face.position.set(0, 1.04, 0.037);
+      grp.add(face);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 0.09), wood);
+      cap.position.set(0, 1.31, 0);
+      cap.castShadow = true;
+      grp.add(cap);
+
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.24), wood);
+      foot.position.set(0, 0.03, 0);
+      foot.castShadow = true;
+      foot.receiveShadow = true;
+      grp.add(foot);
+
+      grp.position.set(c.x, c.y, c.z);
+      grp.rotation.y = c.rotY;
+      tagPropGroup(grp, 'sign', id);
+      grp.userData.signText = normalizeSignText(c.text);
+      grp.userData.sign = { canvas: signCanvas, ctx: signCtx, texture: signTex };
       scene.add(grp);
       propInstances.push({ id, group: grp });
       break;
