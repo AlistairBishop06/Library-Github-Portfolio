@@ -27,6 +27,13 @@
     'scripts/15-editor.js',
   ];
 
+  fetch(
+  "https://portfolioviewer.alistairbishop.workers.dev/",
+  {
+    method: "POST"
+  }
+  );
+
   let chain = Promise.resolve();
   for (const src of sources) {
     chain = chain.then(() => new Promise((resolve, reject) => {
